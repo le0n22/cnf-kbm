@@ -13,6 +13,7 @@ larp-loader.workspace = true
 larp-pe.workspace = true
 larp-formats.workspace = true
 larp-game.workspace = true
+larp-core.workspace = true
 opus-pure.workspace = true
 zlib-rs.workspace = true
 blake3.workspace = true
@@ -21,6 +22,7 @@ larp-tracy.workspace = true
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Globalization",
+    "Win32_Graphics_Gdi",
     "Win32_Media",
     "Win32_Security",
     "Win32_Storage_FileSystem",

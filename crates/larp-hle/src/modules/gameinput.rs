@@ -2,7 +2,9 @@
 //! come from SDL3 when its DLL is there and starts (`sdl`: XInput's pads
 //! and the DualShock 4 and DualSense too), else from XInput (`host`);
 //! while none is connected, the keyboard drives one
-//! stand-in gamepad (`FALLBACK_BUTTONS`). The keyboard is a device of its own
+//! stand-in gamepad (`FALLBACK_BUTTONS`); with mouse and keyboard on (`mnk`,
+//! `bindings.ini`) the stand-in is the file's keys and the mouse, whatever
+//! pads there are. The keyboard is a device of its own
 //! too. A poll thread turns host state into readings (a new one per change)
 //! and runs device callbacks on connect and disconnect. `LARP_INPUT_SCRIPT`
 //! plays a script of presses on host slot 0 (`script`).
@@ -24,6 +26,7 @@ use super::xasync::{E_INVALIDARG, E_NOTIMPL};
 use super::xgameruntime::{HRESULT, S_OK};
 use crate::{HleExport, HleModule};
 
+pub(crate) mod mnk;
 mod script;
 mod sdl;
 mod stats;
@@ -233,6 +236,36 @@ fn with_keys(pad: PadState, keys: &PadState) -> PadState {
     }
 }
 
+/// Names the mouse and keyboard bindings file (`mnk`), before the title
+/// starts; a file not there is written with the default keys.
+pub fn use_bindings(path: std::path::PathBuf) {
+    mnk::use_file(path);
+}
+
+/// Whether the title's prompts are to show keys: mouse and keyboard is on.
+pub fn key_prompts() -> bool {
+    mnk::enabled()
+}
+
+/// The keys mouse and keyboard binds to each gamepad control
+/// (`bindings.ini`), for the key prompts; `None` while it is off.
+pub fn prompt_keys() -> Option<Vec<(larp_core::pad::PadControl, Vec<u8>)>> {
+    mnk::prompt_keys()
+}
+
+/// For the key prompts: the letter the player's keyboard layout prints
+/// where the US layout has each of A to Z, for the letters read by their
+/// place (`larp_core::pad::letter_in_layout`), the letter itself for the
+/// others. Read from the calling thread's layout.
+pub fn printed_letters() -> [u8; 26] {
+    use windows_sys::Win32::UI::Input::KeyboardAndMouse::{GetKeyboardLayout, MAPVK_VSC_TO_VK, MapVirtualKeyExW};
+    // SAFETY: plain queries of the calling thread's layout; no pointers.
+    let layout = unsafe { GetKeyboardLayout(0) };
+    std::array::from_fn(|i| {
+        larp_core::pad::letter_in_layout(b'A' + i as u8, |scan| unsafe { MapVirtualKeyExW(scan, MAPVK_VSC_TO_VK, layout) })
+    })
+}
+
 /// The performance panel's key, F9 (`larp_gpu::overlay::perf`): each
 /// press shows or hides the panel. The title is not given the key.
 fn perf_key(mut keys: Vec<KeyState>) -> Vec<KeyState> {
@@ -271,6 +304,10 @@ fn record_keys(mut keys: Vec<KeyState>) -> Vec<KeyState> {
     keys.retain(|k| !KEYS.iter().zip(taken).any(|(&key, taken)| taken && k.virtual_key == key));
     keys
 }
+
+/// The settings menu took the last poll's input ([`menu_input`]): the
+/// mouse and keyboard's stand-in pad rests too.
+static MENU_TOOK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The settings menu's share of a poll (`crate::settings`): the actions
 /// held on the host's pads and keyboard. While the menu takes the input
@@ -314,7 +351,9 @@ fn menu_input(pads: [Option<PadState>; PADS], keys: Vec<KeyState>) -> ([Option<P
         }
     }
     let anything = !keys.is_empty() || pads.iter().flatten().any(PadState::pressed);
-    if menu::input(held, anything) {
+    let taken = menu::input(held, anything);
+    MENU_TOOK.store(taken, Ordering::Relaxed);
+    if taken {
         (pads.map(|p| p.map(|_| PadState::default())), Vec::new())
     } else {
         (pads, keys)
@@ -641,7 +680,17 @@ impl Hub {
         #[cfg(feature = "diagnostics")]
         let keys = record_keys(keys);
         let (pads, keys) = held_at_menu(menu_input(pads, perf_key(keys)));
-        let events = self.state().poll(&self.devices, pads, keys);
+        // Mouse and keyboard's stand-in pad (`mnk`), read every poll so that
+        // the cursor is let go when the menu opens; at rest while the menu
+        // or the pipelines hold the title's input.
+        let mnk = mnk::sample().map(|pad| {
+            if MENU_TOOK.load(Ordering::Relaxed) || larp_gpu::pipeline::holding_input() {
+                PadState::default()
+            } else {
+                pad
+            }
+        });
+        let events = self.state().poll(&self.devices, pads, keys, mnk);
         stats::polled();
         self.deliver(events);
     }
@@ -687,13 +736,20 @@ impl State {
         devices: &[Device; DEVICES],
         pads: [Option<PadState>; PADS],
         keys: Vec<KeyState>,
+        mnk: Option<PadState>,
     ) -> Vec<Event> {
         let now = now();
         let mut events = std::mem::take(&mut self.pending);
         let any_pad = pads.iter().any(Option::is_some);
         // Until a host pad has pressed something: with a pad in the user's
         // hands the keyboard is a keyboard.
-        let typed = if HOST_PAD_USED.load(Ordering::Relaxed) { PadState::default() } else { fallback(&keys) };
+        // With mouse and keyboard on, its pad is the stand-in, with a pad
+        // in use or not: the player chose it.
+        let typed = match mnk {
+            Some(pad) => pad,
+            None if HOST_PAD_USED.load(Ordering::Relaxed) => PadState::default(),
+            None => fallback(&keys),
+        };
         for (slot, pad) in pads.into_iter().enumerate() {
             // The keyboard also presses every connected pad: hosts list
             // pads that press nothing (a keyboard's analog-joystick

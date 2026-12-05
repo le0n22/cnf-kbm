@@ -123,6 +123,8 @@ pub fn run(
     larp_hle::modules::placement::start();
     // The settings file before the hooks that read it.
     larp_hle::settings::load(larp_hle::runtime::title().settings_file());
+    // Mouse and keyboard's keys (`bindings.ini`), written with the defaults when not there.
+    larp_hle::modules::gameinput::use_bindings(cfg.data_dir.join("bindings.ini"));
     larp_loader::report_crashes();
     larp_loader::log_crashes_to(temp.with_file_name("crashes.log"));
     larp_hle::modules::kernel::report_host_aborts();
@@ -158,6 +160,7 @@ pub fn run(
     crate::hooks::speech(&hash, image.base());
     crate::hooks::video_planes(&hash, image.base());
     crate::heap_events::heap_events(&hash, image.base());
+    key_prompts(&image, &hash);
     let late = LateDlls {
         host: resolver.host.clone(),
         title_dir: title_dir.to_owned(),
@@ -414,5 +417,33 @@ impl LoaderLock {
             self.free.notify_one();
         }
         result
+    }
+}
+
+/// With mouse and keyboard on (`bindings.ini`), places the hook that redraws
+/// the title's gamepad button pictures as the keys bound to them. A build
+/// the hook's offsets are not known for, or a refusal, leaves the pictures
+/// as they are: the title starts either way.
+fn key_prompts(image: &larp_loader::LoadedImage, hash: &str) {
+    use larp_hle::modules::gameinput;
+    if !gameinput::key_prompts() {
+        println!("prompts        gamepad pictures: mouse and keyboard is off");
+        return;
+    }
+    let Some(offsets) = larp_game::prompts::hook_offsets(hash) else {
+        println!("prompts        gamepad pictures: keyboard keys require a known build");
+        return;
+    };
+    // The keys `bindings.ini` binds, read once: a key changed there shows after the next start.
+    if let Some(keys) = gameinput::prompt_keys() {
+        larp_game::prompts::use_bound_keys(keys);
+    }
+    // Letters as the player's keyboard prints them.
+    larp_game::prompts::use_printed_letters(gameinput::printed_letters());
+    // SAFETY: the original executable's hash matched this build. The mapped image is bound and no title thread is
+    // running yet.
+    match unsafe { larp_game::prompts::hook::install(image, offsets, larp_game::prompts::Style::KeyCaps) } {
+        Ok(()) => println!("prompts        keyboard keys: hook placed"),
+        Err(refused) => println!("prompts        gamepad pictures: {refused}"),
     }
 }

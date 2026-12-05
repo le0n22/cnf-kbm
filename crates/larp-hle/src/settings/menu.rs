@@ -39,6 +39,14 @@ const ABOUT_ROWS: usize = 2;
 /// Rows of when its change takes effect.
 const EFFECT_ROWS: usize = 2;
 
+/// The menu is open, for what reads the mouse (`gameinput::mnk`).
+static OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether the menu is open.
+pub fn menu_open() -> bool {
+    OPEN.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 #[derive(Default)]
 pub(super) struct Menu {
     open: bool,
@@ -92,6 +100,7 @@ pub fn input(held: u32, anything: bool) -> bool {
             close(s);
         } else {
             s.menu.open = true;
+            OPEN.store(true, std::sync::atomic::Ordering::Relaxed);
             s.menu.swallow = false;
             show(s);
         }
@@ -129,6 +138,7 @@ pub fn input(held: u32, anything: bool) -> bool {
 
 fn close(s: &mut State) {
     s.menu.open = false;
+    OPEN.store(false, std::sync::atomic::Ordering::Relaxed);
     s.menu.edit = None;
     s.menu.repeat = None;
     s.menu.note = None;
