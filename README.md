@@ -15,6 +15,11 @@ uyumluluk katmanıdır.
 **Bu depoda oyuna ait hiçbir dosya, kod ya da içerik yoktur.** Oyunun kendi kopyası gerekir.
 Oyunun geliştiricisi ya da yayıncısıyla bir bağı yoktur.
 
+> **Series S notu:** Oyun Series S olarak (`series-s.cmd`) açıldığında en fazla **1920x1080**
+> çözünürlükle çalışır. `data\<oyun kimliği>\settings.ini` dosyasındaki (örnek:
+> `data\7952987A\settings.ini`) `resolution` satırında daha yüksek bir çözünürlük yazıyorsa oyun
+> çöker. Satırı boş bırakıp (`resolution = `) oyunu yeniden başlatınca düzelir.
+
 ## Emeği geçenler
 
 - **larp — CNF.** Bu deponun temeli CNF'nin yaptığı ve kaynağını paylaştığı larp derlemesidir.
@@ -117,15 +122,52 @@ Dosyada yazım hatası olursa klavye/fare o açılışta kapalı kalır ve `logs
 
 `Enabled = 1` iken kol takılı olsa da ekranda klavye tuşları görünür.
 
+### Dosyada olmayan tuşlar
+
+Darner'daki gibi, dosyada bağlamadığın bazı tuşların yerleşik bir işlevi vardır. Bir tuşu dosyada
+bağlarsan o tuş yalnızca dosyada yazanı yapar; bağlamadıkların aşağıdaki işlevini korur.
+Varsayılan dosyayla şunlar da çalışır:
+
+| Klavye | Kol karşılığı |
+|---|---|
+| E | RB |
+| X / Y | X / Y |
+| H | RS |
+| Z / C | LT / RT |
+| I J K L | Sağ çubuk (bakış) |
+
+Yerleşik tuşların tamamı: `Esc` Menu, `Tab` View, `Enter` ve `Space` A, `Backspace` ve `R` B,
+`X` X, `Y` Y, ok tuşları D-pad, `Q` LB, `E` RB, `F` ve `Shift` LS, `H` ve `Ctrl` RS, `Z` LT,
+`C` RT, `W A S D` sol çubuk, `I J K L` sağ çubuk.
+
+### Araç kullanırken
+
+Sürücü koltuğundayken tuşlar Darner'daki gibi değişir:
+
+| Klavye / fare | Araçta |
+|---|---|
+| W | Gaz (RT) |
+| S | Fren / geri (LT) |
+| A / D | Direksiyon (sol çubuk) |
+| Sol tık / sağ tık | RB / LB (tetik çekmez) |
+| Sol Shift / sol Ctrl | Sol çubuğu ileri / geri iter (dosyadaki işleviyle birlikte) |
+
+Yaya, yolcu ya da uçak/helikopter pilotuyken tuşlar yukarıdaki tablolardaki gibidir. Koltuk,
+oyunun belleğinden okunur; yalnızca oyunun **Series X 1.0.2.1** derlemesinde çalışır, başka bir
+derlemede `W`/`S` araçta da sol çubuğu iter.
+
 ## Çalıştığını doğrulama
 
 Oyunu açtıktan sonra `logs\play.log` içinde şu satırlar olmalı:
 
 ```
 mouse and keyboard: on, keys from ...\data\bindings.ini
+keys           driving keys: the vehicle seat is read
 prompts        keyboard keys: hook placed
 prompts: the title loads the icon movie with key caps
 ```
+
+Araca binip inerken `mouse and keyboard: vehicle seat changed` satırı da yazılır.
 
 İkinci satır yerine `prompts        gamepad pictures: ...` yazıyorsa tuş gösterimi devreye
 girmemiştir (oyun yine de açılır, klavye/fare çalışır). Tuş gösterimi yalnızca oyunun
@@ -195,6 +237,9 @@ Darner'da olup buraya taşınmayanlar:
 - Birebir (1:1) fare nişanı. Burada fare sağ çubuğu taklit eder; his gerçek fare nişanı gibi
   olmayabilir.
 - Harita ve menülerde fare imleci.
+- Araçtayken harita ve silah çarkı açıkken Darner'ın yaptığı özel tuş davranışları. Araçta
+  haritada `W`/`S` gaz/fren olarak gidebilir.
+- Araç içi tuş ipuçları: ekranda gaz/fren için hâlâ fare tuşları görünür, gerçekte `W`/`S` çalışır.
 - PlayStation tuş gösterimi.
 - Oyun içi F1 tuş atama menüsü (tuşlar yalnızca `bindings.ini` ile değişir).
 
@@ -220,10 +265,12 @@ cargo test --release -p larp-hle gameinput
 
 ## Neler değişti
 
-İlk commit CNF'nin kaynağıdır; taşımanın tamamı ondan sonraki commit'tedir
+İlk commit CNF'nin kaynağıdır; taşıma ondan sonraki commit'lerdedir
 (`git diff` ile ilk commit'e karşı görülebilir).
 
 - Yeni: `crates/larp-hle/src/modules/gameinput/mnk.rs` ve `bindings.ini` (klavye/fare).
+- Yeni: `crates/larp-hle/src/modules/gameinput/seat.rs` (sürücü koltuğunu okuma; Darner'ın
+  `mousehook.rs` dosyasından, yalnızca bellek okumaları, kanca yok).
 - Yeni: `crates/larp-game/src/prompts.rs`, `prompts/font.rs`, `prompts/hook.rs`,
   `crates/larp-formats/src/gfx.rs`, `crates/larp-core/src/pad.rs` (tuş gösterimi).
 - Değişen: `crates/larp-hle/src/modules/gameinput.rs`, `lifecycle.rs`, `settings.rs`,
