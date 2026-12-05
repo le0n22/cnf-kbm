@@ -126,8 +126,56 @@ prompts: the title loads the icon movie with key caps
 girmemiştir (oyun yine de açılır, klavye/fare çalışır). Tuş gösterimi yalnızca oyunun
 **Series X 1.0.2.1** derlemesi için tanımlıdır.
 
+## Türkçe yama (isteğe bağlı)
+
+Oyunun metinlerini Türkçeleştiren **gta6-tr-yama** bu derlemeyle birlikte çalışır. Yama ayrı bir
+projedir ve başkasının emeğidir; dosyaları **bu depoda yoktur**, yapımcısının kendi sayfasından
+indirilir. İki parçadan oluşur: `winmm.dll` ve içinde çeviri dosyaları (`*.tsv`) ile
+`tr_yama.ini` bulunan `tr_yama` klasörü.
+
+Kurulum:
+
+1. Yamanın zip'ini indir ve aç.
+2. İçindeki **`winmm.dll`** dosyasını ve **`tr_yama`** klasörünü paketin **`bin\`** klasörüne,
+   `larp.exe`'nin yanına kopyala:
+
+   ```
+   larp\
+     bin\
+       larp.exe
+       winmm.dll        <- yamadan
+       tr_yama\         <- yamadan
+         tr_yama.ini
+         01_ui_prompts.tsv ...
+     series-x.cmd
+   ```
+
+   Paketin kök klasörüne (`series-x.cmd`'nin yanına) konursa yama **yüklenmez**; `larp.exe`
+   yalnızca kendi yanındaki `winmm.dll` dosyasını görür.
+3. Oyunu her zamanki gibi `series-x.cmd` ile başlat.
+
+Çalıştığını `bin\tr_yama\tr_yama.log` dosyasından görebilirsin:
+
+```
+[gta6-tr-yama] hook installed | base=... call_site=... trampoline=...
+[gta6-tr-yama] active | dir=...\bin\tr_yama | enabled=true | ... | files=7 | entries=...
+[gta6-tr-yama] first Turkish translation served (hash=...)
+```
+
+- `skipped large module ... (bytes differ)` yazıyorsa yama oyunun bu sürümüyle uyuşmuyordur.
+- Log hiç oluşmuyorsa `winmm.dll` yanlış klasördedir.
+
+Ayarlar `bin\tr_yama\tr_yama.ini` dosyasındadır: `enabled = 0` yamayı kapatır (İngilizce),
+`safe_font = 1` oyun fontunda olmayan harfleri (ğ, ş, ı, İ) en yakın harfle değiştirir.
+Yamayı tümden kaldırmak için `bin\winmm.dll` dosyasını silmek yeter.
+
+> 5 Aralık 2026 tarihli CNF paketi ve oyunun Series X 1.0.2.1 derlemesiyle denendi; klavye/fare
+> ve tuş gösterimiyle birlikte çalışıyor. `winmm.dll` kaynak kodu olmayan bir programdır ve oyunla
+> birlikte çalışır: yalnızca yapımcısının kendi sayfasından indir.
+
 ## Geri alma
 
+- Türkçe yamayı kaldırmak: `bin\winmm.dll` dosyasını sil.
 - Özelliği kapatmak: `data\bindings.ini` içinde `Enabled = 0`.
 - Eski programa dönmek: yedeklediğin `bin\larp.orig.exe` dosyasını `bin\larp.exe` olarak geri
   kopyala.
