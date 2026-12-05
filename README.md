@@ -6,7 +6,7 @@ CNF'nin **larp** derlemesine, **Darner** derlemesinden iki özelliğin taşınm�
 - **Klavye tuş gösterimi**: oyunun ekranda gösterdiği Xbox tuş resimleri, atanmış klavye
   tuşları olarak çizilir.
 
-Başka hiçbir şey değiştirilmedi. Topluluğun Türkçe yaması (gta6-tr-yama) bu derlemeyle birlikte
+Başka hiçbir şey değiştirilmedi. emretascii'nin Türkçe yaması ([gta6-tr-yama](https://github.com/emretascii/gta6-tr-yama)) bu derlemeyle birlikte
 çalışır; nasıl ekleneceği [aşağıda](#türkçe-yama-isteğe-bağlı) anlatılır.
 
 larp, bir Xbox Series oyununu kullanıcının kendi dosyalarından Windows'ta çalıştıran bir
@@ -29,6 +29,8 @@ Oyunun geliştiricisi ya da yayıncısıyla bir bağı yoktur.
 - **[XCL](https://github.com/ivall/xcl) — ivall ve katkıda bulunanlar** (GPL-2.0-only). CNF'nin
   README'sinde belirttiği gibi, aynı oyunun başka bir katmanda nasıl davrandığına bakmak için
   kaynak olarak kullanılmıştır.
+- **[gta6-tr-yama](https://github.com/emretascii/gta6-tr-yama) — emretascii** (MIT). Türkçe yama.
+  Bu depoda dosyası yoktur; [aşağıda](#türkçe-yama-isteğe-bağlı) nasıl ekleneceği anlatılır.
 
 larp, VIctory ve Darner GPL-3.0-or-later lisanslıdır; bu depo da öyle.
 
@@ -131,14 +133,16 @@ girmemiştir (oyun yine de açılır, klavye/fare çalışır). Tuş gösterimi 
 
 ## Türkçe yama (isteğe bağlı)
 
-Oyunun metinlerini Türkçeleştiren **gta6-tr-yama** bu derlemeyle birlikte çalışır. Yama ayrı bir
-projedir ve başkasının emeğidir; dosyaları **bu depoda yoktur**, yapımcısının kendi sayfasından
-indirilir. İki parçadan oluşur: `winmm.dll` ve içinde çeviri dosyaları (`*.tsv`) ile
-`tr_yama.ini` bulunan `tr_yama` klasörü.
+Oyunun metinlerini Türkçeleştiren
+**[gta6-tr-yama](https://github.com/emretascii/gta6-tr-yama)** (emretascii, açık kaynak, MIT) bu
+derlemeyle birlikte çalışır. Yama ayrı bir projedir ve emretascii'nin emeğidir; dosyaları **bu
+depoda yoktur**, kendi sayfasından indirilir. İki parçadan oluşur: `winmm.dll` ve içinde çeviri
+dosyaları (`*.tsv`) ile `tr_yama.ini` bulunan `tr_yama` klasörü.
 
 Kurulum:
 
-1. Yamanın zip'ini indir ve aç.
+1. Yamanın [Releases](https://github.com/emretascii/gta6-tr-yama/releases) sayfasından
+   `GTA6-TR-Yama.zip` dosyasını indir ve aç.
 2. İçindeki **`winmm.dll`** dosyasını ve **`tr_yama`** klasörünü paketin **`bin\`** klasörüne,
    `larp.exe`'nin yanına kopyala:
 
@@ -173,8 +177,9 @@ Ayarlar `bin\tr_yama\tr_yama.ini` dosyasındadır: `enabled = 0` yamayı kapatı
 Yamayı tümden kaldırmak için `bin\winmm.dll` dosyasını silmek yeter.
 
 > 5 Aralık 2026 tarihli CNF paketi ve oyunun Series X 1.0.2.1 derlemesiyle denendi; klavye/fare
-> ve tuş gösterimiyle birlikte çalışıyor. `winmm.dll` kaynak kodu olmayan bir programdır ve oyunla
-> birlikte çalışır: yalnızca yapımcısının kendi sayfasından indir.
+> ve tuş gösterimiyle birlikte çalışıyor. Yama VIctory için yazılmıştır; larp ile çalışması
+> yapımcısının verdiği bir söz değildir, sorun olursa önce `tr_yama.log` dosyasına bak.
+> `winmm.dll` oyunla birlikte çalışan bir programdır: yalnızca yapımcısının kendi sayfasından indir.
 
 ## Geri alma
 
