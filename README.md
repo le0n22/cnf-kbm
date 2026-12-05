@@ -1,33 +1,178 @@
-# larp
+# larp — klavye/fare ve klavye tuş gösterimi
 
-A modified version of [VIctory](https://github.com/Marvisak/VIctory), a
-compatibility layer that runs an Xbox Series title natively on Windows from
-files the user supplies.
+CNF'nin **larp** derlemesine, **Darner** derlemesinden iki özelliğin taşınmış halidir:
 
-**This repository contains no game files, code or assets.** You need your own
-copy of the game. It is not affiliated with or endorsed by the game's
-developer or publisher.
+- **Klavye ve fare desteği**: tuşlar ve fare oyuna bir kol gibi verilir (fare = sağ çubuk).
+- **Klavye tuş gösterimi**: oyunun ekranda gösterdiği Xbox tuş resimleri, atanmış klavye
+  tuşları olarak çizilir.
 
-## Credits
+Başka hiçbir şey değiştirilmedi. larp, bir Xbox Series oyununu kullanıcının kendi dosyalarından
+Windows'ta çalıştıran bir uyumluluk katmanıdır.
 
-- **[VIctory](https://github.com/Marvisak/VIctory)** by Marvisak and its
-  contributors is the base of everything here. Licensed GPL-3.0-or-later; so
-  is this fork.
-- **[XCL](https://github.com/ivall/xcl)** by ivall and its contributors
-  (GPL-2.0-only) was used as a reference for how the same title behaves under
-  another layer. Fixes inspired by it were written anew in VIctory's code.
+**Bu depoda oyuna ait hiçbir dosya, kod ya da içerik yoktur.** Oyunun kendi kopyası gerekir.
+Oyunun geliştiricisi ya da yayıncısıyla bir bağı yoktur.
 
-## Building
+## Emeği geçenler
 
-Requirements: Windows 10/11 x64, Rust (pinned in `rust-toolchain.toml`), a
-C++17 compiler, and `dxc` (the one `DXC` names, else the newest of the Windows
-Kits, else `dxc` on the path).
+- **larp — CNF.** Bu deponun temeli CNF'nin yaptığı ve kaynağını paylaştığı larp derlemesidir.
+  İlk commit, CNF'nin paylaştığı kaynağın dokunulmamış halidir; buradaki her şey onun üzerine
+  kuruludur. CNF'nin kendi İngilizce README'si [README.en.md](README.en.md) dosyasında durur.
+- **[VIctory](https://github.com/Marvisak/VIctory) — Marvisak ve katkıda bulunanlar.** larp'ın
+  (ve Darner'ın) temeli: yükleyici, çalışma zamanı servisleri, Direct3D 12 arka ucu ve
+  gölgelendirici çevirici.
+- **Darner — Darner ekibi ve katkıda bulunanlar.** Klavye/fare girdisi (`mnk`) ve tuş gösterimi
+  (`prompts`, `gfx`, `pad`) kodları Darner'dan alınıp larp'a uyarlandı. Darner,
+  [foxhound](https://github.com/readmet3xt-lab/foxhound) (readmet3xt-lab) üzerine kuruludur.
+- **[XCL](https://github.com/ivall/xcl) — ivall ve katkıda bulunanlar** (GPL-2.0-only). CNF'nin
+  README'sinde belirttiği gibi, aynı oyunun başka bir katmanda nasıl davrandığına bakmak için
+  kaynak olarak kullanılmıştır.
+
+larp, VIctory ve Darner GPL-3.0-or-later lisanslıdır; bu depo da öyle.
+
+## Gerekenler
+
+- Windows 10/11 x64 ve güncel sürücülü bir NVIDIA ekran kartı.
+- Oyunun kendi Xbox Series dosyaları (içinde `game_scarlett_master.exe` olan klasör).
+- **CNF'nin larp release paketi.** Bu depo yalnızca kaynağı ve `larp.exe`'yi içerir; oyunun
+  çalışması için gereken diğer dosyalar CNF'nin paketinden gelir ve burada **yoktur**:
+
+  | Paketteki dosya | Ne işe yarar |
+  |---|---|
+  | `bin\dlss\` (`nvngx_dlss.dll`, `nvngx_dlssd.dll`, `nvngx_dlssg.dll`) | DLSS ve DLSS kare üretimi |
+  | `bin\fsr\` (`amd_fidelityfx_*.dll`) | FSR ve FSR kare üretimi |
+  | `bin\D3D12\` (`D3D12Core.dll`, `d3d12SDKLayers.dll`) | Direct3D 12 çalışma zamanı |
+  | `bin\SDL3.dll`, `bin\msvcp140.dll`, `bin\vcruntime140*.dll` | Kol girdisi ve C++ çalışma zamanı |
+  | `bin\shader-replace\` | Derlenmiş yedek gölgelendiriciler (bunlar olmadan `larp.exe` açılmaz) |
+  | `bin\launch.ps1`, `configure.cmd`, `series-x.cmd`, `series-s.cmd`, `options.ini` | Başlatıcı ve ayarlar |
+
+## Kurulum
+
+1. **CNF'nin larp release paketini** bir klasöre aç (örnek: `C:\Oyun\larp`).
+2. Bu deponun [Releases](../../releases) sayfasından **`larp-kbm-win64.zip`** dosyasını indir.
+3. Zip'i paketin klasörüne aç ve "üzerine yaz" de. Yalnızca `bin\larp.exe` değişir.
+   Geri dönebilmek için önce paketteki `bin\larp.exe` dosyasını `larp.orig.exe` adıyla
+   kopyalaman iyi olur.
+4. İlk kurulumda **`configure.cmd`** çalıştır ve oyunun klasörünü göster.
+5. **`series-x.cmd`** ile başlat (Series S olarak görmesi için `series-s.cmd`).
+
+Paketi zaten kullanıyorsan yalnızca 2. ve 3. adım yeterlidir; kayıtların ve ayarların
+(`data\`, `cache\`) yerinde kalır.
+
+İlk açılışlarda gölgelendiriciler çevrildiği için yüklemeler yavaştır. Oyun içinde F9 performans
+panelini, F10 ayar menüsünü (DLSS/FSR, kare üretimi, Reflex) açar; bunlar CNF'nin paketindeki
+gibidir.
+
+> Bu exe, CNF'nin 5 Aralık 2026'da paylaştığı kaynaktan derlendi ve aynı tarihli paketle
+> denendi. Daha eski ya da daha yeni bir paketle uyuşmayabilir.
+
+## Tuşlar
+
+Tuşlar **`data\bindings.ini`** dosyasındadır (paketin klasöründe). Dosya ilk açılışta
+varsayılanlarla yazılır; oyun kapalıyken Not Defteri ile düzenlenir, değişiklik sonraki açılışta
+geçerli olur. Ekrandaki tuş resimleri de bu dosyaya göre çizilir.
+
+Varsayılanlar:
+
+| Klavye / fare | Kol karşılığı |
+|---|---|
+| W A S D | Sol çubuk (hareket) |
+| Fare | Sağ çubuk (bakış) |
+| Sol tık / sağ tık | RT / LT |
+| Shift veya Enter | A |
+| R veya Backspace | B |
+| Space | X |
+| F | Y |
+| Tab / Q | LB / RB |
+| Ctrl / orta tık | LS / RS |
+| Esc / V | Menu / View |
+| Ok tuşları | D-pad |
+
+Dosyanın yazımı:
+
+```ini
+# KolTuşu = Tuş, İkinciTuş
+Y = F
+A = Shift, Enter
+RT = Mouse1
+Sensitivity = 0.135
+Enabled = 1
+```
+
+- **Kol tuşları (sol taraf):** `A B X Y LB RB LT RT LS RS Menu View`,
+  `DpadUp DpadDown DpadLeft DpadRight`, `MoveUp MoveDown MoveLeft MoveRight` (sol çubuk),
+  `LookUp LookDown LookLeft LookRight` (sağ çubuğu tuşla itmek için).
+- **Tuş adları (sağ taraf):** `A`–`Z`, `0`–`9`, `Space Shift Ctrl Alt Tab Enter Esc Backspace`,
+  `Up Down Left Right`, `Mouse1` (sol) `Mouse2` (sağ) `Mouse3` (orta) `Mouse4 Mouse5`,
+  `WheelUp WheelDown`, ya da `0x70` (F1) gibi bir Windows tuş kodu.
+- **`Sensitivity`:** fare hassasiyeti; büyüdükçe hızlanır.
+- **`Enabled = 0`:** klavye/fareyi ve tuş gösterimini kapatır; oyun kol ile eskisi gibi oynanır.
+
+Dosyada yazım hatası olursa klavye/fare o açılışta kapalı kalır ve `logs\play.log` içindeki
+`mouse and keyboard: off, ...` satırı hatayı söyler.
+
+`Enabled = 1` iken kol takılı olsa da ekranda klavye tuşları görünür.
+
+## Çalıştığını doğrulama
+
+Oyunu açtıktan sonra `logs\play.log` içinde şu satırlar olmalı:
+
+```
+mouse and keyboard: on, keys from ...\data\bindings.ini
+prompts        keyboard keys: hook placed
+prompts: the title loads the icon movie with key caps
+```
+
+İkinci satır yerine `prompts        gamepad pictures: ...` yazıyorsa tuş gösterimi devreye
+girmemiştir (oyun yine de açılır, klavye/fare çalışır). Tuş gösterimi yalnızca oyunun
+**Series X 1.0.2.1** derlemesi için tanımlıdır.
+
+## Geri alma
+
+- Özelliği kapatmak: `data\bindings.ini` içinde `Enabled = 0`.
+- Eski programa dönmek: yedeklediğin `bin\larp.orig.exe` dosyasını `bin\larp.exe` olarak geri
+  kopyala.
+
+## Taşınmayanlar
+
+Darner'da olup buraya taşınmayanlar:
+
+- Birebir (1:1) fare nişanı. Burada fare sağ çubuğu taklit eder; his gerçek fare nişanı gibi
+  olmayabilir.
+- Harita ve menülerde fare imleci.
+- PlayStation tuş gösterimi.
+- Oyun içi F1 tuş atama menüsü (tuşlar yalnızca `bindings.ini` ile değişir).
+
+## Kaynaktan derleme
+
+Gerekenler: Windows 10/11 x64, Rust (`rust-toolchain.toml` sürümü sabitler), bir C++17
+derleyicisi (Visual Studio Build Tools) ve `dxc` (Windows SDK ile gelir).
 
 ```powershell
 cargo build --release -p larp
-target\release\larp.exe run <game dir>\<the title's exe> --execute
 ```
 
-## License
+Çıkan `target\release\larp.exe` dosyasını CNF paketinin `bin\` klasörüne kopyala. Exe tek başına
+çalışmaz: yanında paketin `shader-replace` klasörünü ve diğer dosyalarını arar. Depodaki
+`dist\larp.exe` bu derlemenin hazır halidir.
 
-GPL-3.0-or-later. See [LICENSE](LICENSE).
+Testler:
+
+```powershell
+cargo test --release -p larp-core -p larp-formats -p larp-game
+cargo test --release -p larp-hle gameinput
+```
+
+## Neler değişti
+
+İlk commit CNF'nin kaynağıdır; taşımanın tamamı ondan sonraki commit'tedir
+(`git diff` ile ilk commit'e karşı görülebilir).
+
+- Yeni: `crates/larp-hle/src/modules/gameinput/mnk.rs` ve `bindings.ini` (klavye/fare).
+- Yeni: `crates/larp-game/src/prompts.rs`, `prompts/font.rs`, `prompts/hook.rs`,
+  `crates/larp-formats/src/gfx.rs`, `crates/larp-core/src/pad.rs` (tuş gösterimi).
+- Değişen: `crates/larp-hle/src/modules/gameinput.rs`, `lifecycle.rs`, `settings.rs`,
+  `settings/menu.rs`, `crates/larp-loader/src/windows.rs`, `apps/larp/src/run.rs`.
+
+## Lisans
+
+GPL-3.0-or-later. Bkz. [LICENSE](LICENSE).
