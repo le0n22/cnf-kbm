@@ -6,8 +6,11 @@ CNF'nin **larp** derlemesine, **Darner** derlemesinden iki özelliğin taşınm�
 - **Klavye tuş gösterimi**: oyunun ekranda gösterdiği Xbox tuş resimleri, atanmış klavye
   tuşları olarak çizilir.
 
-Başka hiçbir şey değiştirilmedi. larp, bir Xbox Series oyununu kullanıcının kendi dosyalarından
-Windows'ta çalıştıran bir uyumluluk katmanıdır.
+Başka hiçbir şey değiştirilmedi. Topluluğun Türkçe yaması (gta6-tr-yama) bu derlemeyle birlikte
+çalışır; nasıl ekleneceği [aşağıda](#türkçe-yama-isteğe-bağlı) anlatılır.
+
+larp, bir Xbox Series oyununu kullanıcının kendi dosyalarından Windows'ta çalıştıran bir
+uyumluluk katmanıdır.
 
 **Bu depoda oyuna ait hiçbir dosya, kod ya da içerik yoktur.** Oyunun kendi kopyası gerekir.
 Oyunun geliştiricisi ya da yayıncısıyla bir bağı yoktur.
@@ -176,7 +179,7 @@ Yamayı tümden kaldırmak için `bin\winmm.dll` dosyasını silmek yeter.
 ## Geri alma
 
 - Türkçe yamayı kaldırmak: `bin\winmm.dll` dosyasını sil.
-- Özelliği kapatmak: `data\bindings.ini` içinde `Enabled = 0`.
+- Klavye/fareyi ve tuş gösterimini kapatmak: `data\bindings.ini` içinde `Enabled = 0`.
 - Eski programa dönmek: yedeklediğin `bin\larp.orig.exe` dosyasını `bin\larp.exe` olarak geri
   kopyala.
 
