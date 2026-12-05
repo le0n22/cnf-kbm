@@ -434,6 +434,10 @@ fn key_prompts(image: &larp_loader::LoadedImage, hash: &str) {
         println!("prompts        gamepad pictures: keyboard keys require a known build");
         return;
     };
+    // SAFETY: the original executable's hash matched the build the seat's addresses are of, and the image stays
+    // mapped.
+    unsafe { gameinput::read_seat_from(image.base()) };
+    println!("keys           driving keys: the vehicle seat is read");
     // The keys `bindings.ini` binds, read once: a key changed there shows after the next start.
     if let Some(keys) = gameinput::prompt_keys() {
         larp_game::prompts::use_bound_keys(keys);

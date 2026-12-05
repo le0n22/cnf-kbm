@@ -499,7 +499,9 @@ impl Mouse {
         }
     }
 }
-pub(super) fn sample() -> Option<PadState> {
+/// The stand-in pad now: the file's keys and the mouse, with Darner's built-in keys beside
+/// them ([`built_in_pad`]); `driving` as in [`file_pad`]. `None` while mouse and keyboard is off.
+pub(super) fn sample(driving: bool) -> Option<PadState> {
     let b = config()?;
     let mut m = mouse();
     // The settings menu open or the window being moved: leave the cursor free.
@@ -564,25 +566,113 @@ pub(super) fn sample() -> Option<PadState> {
             if is_mouse_button(vk) { down || latched(vk) } else { down }
         }
     };
-    let axes = b
-        .axes
-        .each_ref()
-        .map(|keys| u8::from(keys.iter().copied().any(held)) as f32);
-    Some(PadState {
-        buttons: b
-            .buttons
-            .iter()
-            .filter(|(vk, _)| held(*vk))
-            .fold(0, |v, (_, bit)| v | bit),
-        left_trigger: axes[0],
-        right_trigger: axes[1],
-        left_x: axes[3] - axes[2],
-        left_y: axes[5] - axes[4],
-        // The look keys over the mouse while one is held.
-        right_x: look(axes[7] - axes[6], m.stick[0]),
-        right_y: look(axes[9] - axes[8], m.stick[1]),
-    })
+    let file = file_pad(&b, &held, m.stick, driving);
+    Some(super::with_keys(built_in_pad(&b, &held, driving), &file))
 }
+
+/// The pad the file's keys make of what is `held`, with the mouse's look (`stick`).
+///
+/// `driving` (the player in a vehicle's driver seat, [`super::seat`]) is Darner's rule for the
+/// seat: forward and back are the right and left triggers (accelerate, brake) and push no
+/// stick, and the mouse buttons the file has on the triggers are the shoulders instead, the
+/// left button the right shoulder and the right button the left one.
+fn file_pad(b: &Bindings, held: impl Fn(u8) -> bool, stick: [f32; 2], driving: bool) -> PadState {
+    const LEFT_BUTTON: u8 = 1;
+    const RIGHT_BUTTON: u8 = 2;
+    let on = |keys: &[u8]| u8::from(keys.iter().copied().any(&held)) as f32;
+    let axes = b.axes.each_ref().map(|keys| on(keys));
+    let mut buttons = b.buttons.iter().filter(|(vk, _)| held(*vk)).fold(0, |v, (_, bit)| v | bit);
+    let (mut left_trigger, mut right_trigger, mut left_y) = (axes[0], axes[1], axes[5] - axes[4]);
+    if driving {
+        let on_a_trigger = |vk: u8| b.axes[0].contains(&vk) || b.axes[1].contains(&vk);
+        if on_a_trigger(RIGHT_BUTTON) && held(RIGHT_BUTTON) {
+            buttons |= LEFT_SHOULDER;
+        }
+        if on_a_trigger(LEFT_BUTTON) && held(LEFT_BUTTON) {
+            buttons |= RIGHT_SHOULDER;
+        }
+        let keys_on = |i: usize| {
+            u8::from(b.axes[i].iter().copied().any(|vk| !matches!(vk, LEFT_BUTTON | RIGHT_BUTTON) && held(vk))) as f32
+        };
+        left_trigger = keys_on(0).max(axes[4]);
+        right_trigger = keys_on(1).max(axes[5]);
+        left_y = 0.0;
+    }
+    PadState {
+        buttons,
+        left_trigger,
+        right_trigger,
+        left_x: axes[3] - axes[2],
+        left_y,
+        // The look keys over the mouse while one is held.
+        right_x: look(axes[7] - axes[6], stick[0]),
+        right_y: look(axes[9] - axes[8], stick[1]),
+    }
+}
+
+/// Darner's built-in keys, which stay beside the file's while mouse and keyboard is on
+/// (Darner's `FALLBACK_BUTTONS` and `fallback_key`): a key the file binds does only what the
+/// file says, every other key here keeps its button.
+const BUILT_IN_BUTTONS: [(u8, u32); 20] = [
+    (0x1B, MENU), // Esc
+    (0x09, VIEW), // Tab
+    (0x0D, A),    // Enter
+    (0x08, B),    // Backspace
+    (b'X', X),
+    (b'Y', Y),
+    (0x26, UP), // arrows
+    (0x28, DOWN),
+    (0x25, LEFT),
+    (0x27, RIGHT),
+    (b'Q', LEFT_SHOULDER),
+    (b'E', RIGHT_SHOULDER),
+    (b'F', LEFT_STICK),
+    (b'H', RIGHT_STICK),
+    (0x20, A),           // Space
+    (b'R', B),           // reload, back
+    (0xA0, LEFT_STICK),  // left Shift
+    (0xA1, LEFT_STICK),  // right Shift
+    (0xA2, RIGHT_STICK), // left Ctrl
+    (0xA3, RIGHT_STICK), // right Ctrl
+];
+
+/// Whether a held key `held` is the key a binding names (`bound`): the same key, or the left
+/// or right one of a binding to plain Shift, Ctrl or Alt (the keyboard is read by its left
+/// and right keys).
+fn same_key(bound: u8, held: u8) -> bool {
+    bound == held || matches!((bound, held), (0x10, 0xA0 | 0xA1) | (0x11, 0xA2 | 0xA3) | (0x12, 0xA4 | 0xA5))
+}
+
+/// The pad Darner's built-in keys make of the keys that are `down` (by virtual key, left and
+/// right modifiers apart), leaving out every key the file binds. `driving`: W and S are the
+/// triggers, left Shift and left Ctrl push the left stick up and down, and Shift and Ctrl
+/// press no stick.
+fn built_in_pad(b: &Bindings, down: impl Fn(u8) -> bool, driving: bool) -> PadState {
+    let bound = |vk: u8| {
+        b.buttons.iter().any(|&(key, _)| same_key(key, vk)) || b.axes.iter().flatten().any(|&key| same_key(key, vk))
+    };
+    let raw = |vk: u8| u8::from(down(vk)) as f32;
+    let on = |vk: u8| if bound(vk) { 0.0 } else { raw(vk) };
+    let buttons = BUILT_IN_BUTTONS
+        .iter()
+        .filter(|&&(vk, _)| !(driving && matches!(vk, 0xA0..=0xA3)) && !bound(vk) && down(vk))
+        .fold(0, |all, (_, bit)| all | bit);
+    let (left_trigger, right_trigger, left_y) = if driving {
+        (on(b'Z').max(on(b'S')), on(b'C').max(on(b'W')), raw(0xA0) - raw(0xA2))
+    } else {
+        (on(b'Z'), on(b'C'), on(b'W') - on(b'S'))
+    };
+    PadState {
+        buttons,
+        left_trigger,
+        right_trigger,
+        left_x: on(b'D') - on(b'A'),
+        left_y,
+        right_x: on(b'L') - on(b'J'),
+        right_y: on(b'I') - on(b'K'),
+    }
+}
+
 
 /// The right stick from the look keys (`keys`, -1 to 1) and the mouse: the keys while one is
 /// held, the mouse otherwise.
@@ -593,6 +683,87 @@ fn look(keys: f32, mouse: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// A pad of the default file and the keys in `down`.
+    fn pads(down: &[u8], driving: bool) -> (PadState, PadState) {
+        let b = parse(include_str!("bindings.ini")).unwrap();
+        let held = |vk: u8| down.contains(&vk);
+        (file_pad(&b, held, [0.0; 2], driving), built_in_pad(&b, held, driving))
+    }
+    #[test]
+    fn built_in_keys_stay_beside_the_file() {
+        let file = "A = Enter
+Y = F
+B = Ctrl
+RT = Mouse1
+LT = Mouse2
+MoveUp = W
+MoveDown = S
+MoveLeft = A
+MoveRight = D";
+        let b = parse(file).unwrap();
+        let pad = |down: &[u8], driving| built_in_pad(&b, |vk| down.contains(&vk), driving);
+        // Keys the file leaves alone keep Darner's buttons.
+        let on_foot = pad(&[b'E', 0xA0, b'Z', b'L', 0x20], false);
+        assert_eq!(on_foot.buttons, RIGHT_SHOULDER | LEFT_STICK | A);
+        assert_eq!((on_foot.left_trigger, on_foot.right_x), (1.0, 1.0));
+        // Keys the file binds do only what the file says: F is Y, not the left stick's press;
+        // Ctrl is B, by its left and right keys too; W, A, S, D push nothing here.
+        let bound = pad(&[b'F', 0xA2, 0xA3, b'W', b'A'], false);
+        assert_eq!(bound.buttons, 0);
+        assert_eq!((bound.left_x, bound.left_y), (0.0, 0.0));
+        // The driver's seat: Shift and Ctrl press no stick; left Shift and left Ctrl lean.
+        let seat = pad(&[0xA0, 0xA1], true);
+        assert_eq!(seat.buttons, 0);
+        assert_eq!(seat.left_y, 1.0);
+        assert_eq!(pad(&[0xA2], true).left_y, -1.0);
+        // With no file key on forward and back, W and S are the triggers there.
+        let bare = parse("A = Enter").unwrap();
+        let driven = built_in_pad(&bare, |vk| vk == b'W', true);
+        assert_eq!((driven.right_trigger, driven.left_trigger, driven.left_y), (1.0, 0.0, 0.0));
+        let braked = built_in_pad(&bare, |vk| vk == b'S', true);
+        assert_eq!((braked.right_trigger, braked.left_trigger), (0.0, 1.0));
+        let walked = built_in_pad(&bare, |vk| vk == b'W', false);
+        assert_eq!((walked.right_trigger, walked.left_y), (0.0, 1.0));
+    }
+    #[test]
+    fn driving_keys_are_the_triggers_and_the_shoulders() {
+        let b = parse("RT = Mouse1
+LT = Mouse2, G
+MoveUp = W
+MoveDown = S
+MoveLeft = A
+MoveRight = D").unwrap();
+        let pad = |down: &[u8], driving| file_pad(&b, |vk| down.contains(&vk), [0.5, 0.0], driving);
+        let walk = pad(&[b'W', b'D', 1], false);
+        assert_eq!((walk.left_x, walk.left_y, walk.right_trigger, walk.left_trigger), (1.0, 1.0, 1.0, 0.0));
+        assert_eq!(walk.buttons, 0);
+        // Forward accelerates, back brakes, steering stays on the stick, the mouse still looks.
+        let drive = pad(&[b'W', b'D'], true);
+        assert_eq!((drive.left_x, drive.left_y, drive.right_trigger, drive.left_trigger), (1.0, 0.0, 1.0, 0.0));
+        assert_eq!(drive.right_x, 0.5);
+        let brake = pad(&[b'S'], true);
+        assert_eq!((brake.left_y, brake.right_trigger, brake.left_trigger), (0.0, 0.0, 1.0));
+        // The mouse buttons are the shoulders there and pull no trigger; a key on a trigger still does.
+        let shoot = pad(&[1, 2], true);
+        assert_eq!(shoot.buttons, LEFT_SHOULDER | RIGHT_SHOULDER);
+        assert_eq!((shoot.left_trigger, shoot.right_trigger), (0.0, 0.0));
+        assert_eq!(pad(&[b'G'], true).left_trigger, 1.0);
+        assert_eq!(pad(&[1], true).buttons, RIGHT_SHOULDER);
+    }
+    #[test]
+    fn the_default_file_drives_as_darner_does() {
+        let (file, built_in) = pads(&[b'W'], true);
+        let pad = super::super::with_keys(built_in, &file);
+        assert_eq!((pad.right_trigger, pad.left_y), (1.0, 0.0));
+        let (file, built_in) = pads(&[b'W'], false);
+        let pad = super::super::with_keys(built_in, &file);
+        assert_eq!((pad.right_trigger, pad.left_y), (0.0, 1.0));
+    }
+    #[test]
+    fn a_plain_modifier_binding_is_its_left_and_right_keys() {
+        assert!(same_key(0x10, 0xA0) && same_key(0x10, 0xA1) && same_key(0x11, 0xA3) && same_key(0x12, 0xA4));
+        assert!(same_key(b'E', b'E') && !same_key(0x10, 0xA2) && !same_key(0xA0, 0xA1));
+    }
     #[test]
     fn prompts_name_the_bound_keys() {
         let b = parse("A = Shift, Enter\nRT = Mouse1\nMoveUp = W").unwrap();

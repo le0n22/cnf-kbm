@@ -27,6 +27,7 @@ use super::xgameruntime::{HRESULT, S_OK};
 use crate::{HleExport, HleModule};
 
 pub(crate) mod mnk;
+mod seat;
 mod script;
 mod sdl;
 mod stats;
@@ -240,6 +241,18 @@ fn with_keys(pad: PadState, keys: &PadState) -> PadState {
 /// starts; a file not there is written with the default keys.
 pub fn use_bindings(path: std::path::PathBuf) {
     mnk::use_file(path);
+}
+
+/// Has mouse and keyboard read the player's vehicle seat from the title's image mapped at
+/// `base`, for the driving keys (accelerate and brake on forward and back).
+///
+/// # Safety
+///
+/// `base` is the mapped image of the title's Series X 1.0.2.1 build
+/// (`larp_game::prompts::hook_offsets` knows it), which stays mapped while the process runs.
+pub unsafe fn read_seat_from(base: usize) {
+    // SAFETY: the caller's contract is the callee's.
+    unsafe { seat::use_image(base) };
 }
 
 /// Whether the title's prompts are to show keys: mouse and keyboard is on.
@@ -683,7 +696,9 @@ impl Hub {
         // Mouse and keyboard's stand-in pad (`mnk`), read every poll so that
         // the cursor is let go when the menu opens; at rest while the menu
         // or the pipelines hold the title's input.
-        let mnk = mnk::sample().map(|pad| {
+        // In a vehicle's driver seat the keys are Darner's driving keys (`seat`).
+        let driving = mnk::enabled() && seat::driving();
+        let mnk = mnk::sample(driving).map(|pad| {
             if MENU_TOOK.load(Ordering::Relaxed) || larp_gpu::pipeline::holding_input() {
                 PadState::default()
             } else {
